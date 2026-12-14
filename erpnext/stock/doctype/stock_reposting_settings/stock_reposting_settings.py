@@ -4,7 +4,7 @@
 import frappe
 from frappe import _
 from frappe.model.document import Document
-from frappe.utils import add_to_date, get_datetime, get_time_str, time_diff_in_hours
+from frappe.utils import add_to_date, get_datetime, time_diff_in_hours
 
 
 class StockRepostingSettings(Document):
@@ -16,7 +16,9 @@ class StockRepostingSettings(Document):
 	if TYPE_CHECKING:
 		from frappe.types import DF
 
+		do_not_fetch_incoming_rate_from_serial_no: DF.Check
 		enable_parallel_reposting: DF.Check
+		enable_separate_reposting_for_gl: DF.Check
 		end_time: DF.Time | None
 		item_based_reposting: DF.Check
 		limit_reposting_timeslot: DF.Check
@@ -25,6 +27,7 @@ class StockRepostingSettings(Document):
 		]
 		no_of_parallel_reposting: DF.Int
 		notify_reposting_error_to_role: DF.Link | None
+		repost_incorrect_valuation_entries: DF.Check
 		start_time: DF.Time | None
 	# end: auto-generated types
 
@@ -55,11 +58,13 @@ class StockRepostingSettings(Document):
 		diff = time_diff_in_hours(end_time, start_time)
 
 		if diff < 10:
-			self.end_time = get_time_str(add_to_date(self.start_time, hours=10, as_datetime=True))
+			self.end_time = add_to_date(start_time, hours=10).strftime("%H:%M:%S")
 
-	@frappe.whitelist()
+	@frappe.whitelist(methods=["POST"])
 	def convert_to_item_wh_reposting(self):
 		"""Convert Transaction reposting to Item Warehouse based reposting if Item Based Reposting has enabled."""
+
+		self.check_permission("write")
 
 		reposting_data = get_reposting_entries()
 
